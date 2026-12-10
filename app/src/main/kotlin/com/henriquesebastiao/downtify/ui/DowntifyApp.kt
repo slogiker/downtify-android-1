@@ -88,6 +88,7 @@ import com.henriquesebastiao.downtify.feature.player.PlayerExpansion
 import com.henriquesebastiao.downtify.feature.player.PlayerViewModel
 import com.henriquesebastiao.downtify.feature.player.QueueActions
 import com.henriquesebastiao.downtify.feature.player.QueueScreen
+import com.henriquesebastiao.downtify.feature.player.SleepTimerSheet
 import com.henriquesebastiao.downtify.feature.player.miniPlayerAnchor
 import com.henriquesebastiao.downtify.feature.player.playingCoverUrl
 import com.henriquesebastiao.downtify.feature.player.rememberPlayerExpansion
@@ -454,18 +455,20 @@ private fun NowPlayingOverlay(
     val lyricsOffset by player.lyricsOffset.collectAsStateWithLifecycle()
     var lyricsOpen by rememberSaveable { mutableStateOf(false) }
     var queueOpen by rememberSaveable { mutableStateOf(false) }
+    var sleepTimerOpen by rememberSaveable { mutableStateOf(false) }
     val open = expansion.expanded
 
     LaunchedEffect(open) {
         if (!open) {
             queueOpen = false
             lyricsOpen = false
+            sleepTimerOpen = false
         }
     }
     BackHandler(enabled = open && queueOpen) { queueOpen = false }
     BackHandler(enabled = open && lyricsOpen) { lyricsOpen = false }
     // Back folds the player towards the mini player as the gesture goes, then closes it or springs back open.
-    PredictiveBackHandler(enabled = open && !lyricsOpen && !queueOpen) { progress ->
+    PredictiveBackHandler(enabled = open && !lyricsOpen && !queueOpen && !sleepTimerOpen) { progress ->
         try {
             expansion.foldBack { fold -> progress.collect { fold(it.progress) } }
             onClose()
@@ -493,6 +496,8 @@ private fun NowPlayingOverlay(
                 lyricsOpen = true
             },
             onOpenQueue = { queueOpen = true },
+            onOpenSleepTimer = { sleepTimerOpen = true },
+            onCancelSleepTimer = player::cancelSleepTimer,
             onOpenContext = { routeFor(it)?.let(onNavigate) },
             onGoToArtist = { onNavigate(ArtistDestination(it)) },
             onSkipBack = player::skipBack,
@@ -507,7 +512,7 @@ private fun NowPlayingOverlay(
         coverUrl = playingCoverUrl(state),
         largeCoverUrl = playingCoverUrl(state, ServerUrls.COVER_LARGE),
         attached = attached,
-        dragEnabled = !lyricsOpen && !queueOpen,
+        dragEnabled = !lyricsOpen && !queueOpen && !sleepTimerOpen,
         mini = { coverModifier ->
             MiniPlayer(
                 state = state,
@@ -534,6 +539,21 @@ private fun NowPlayingOverlay(
             )
         },
     )
+
+    if (open && sleepTimerOpen) {
+        SleepTimerSheet(
+            state = state.sleepTimer,
+            onPick = { mode ->
+                player.setSleepTimer(mode)
+                sleepTimerOpen = false
+            },
+            onCancel = {
+                player.cancelSleepTimer()
+                sleepTimerOpen = false
+            },
+            onDismiss = { sleepTimerOpen = false },
+        )
+    }
 
     // The queue unfolds over Now Playing from its queue button, as in Spotify.
     AnimatedVisibility(

@@ -61,7 +61,8 @@ class SleepTimerController @Inject constructor(
     private var scope: CoroutineScope? = null
     private var ticker: Job? = null
     private var kept: SavedSleepTimer? = null
-    private var restoring = false
+    private var restoreJob: Job? = null
+    private var persistJob: Job? = null
 
     /** The UI has set, extended or cleared a timer: what was kept before that is older news. */
     private var touched = false
@@ -72,7 +73,7 @@ class SleepTimerController @Inject constructor(
     /** Binds to the service's player (called on service create) and picks up a kept timer. */
     fun attach(player: Player, scope: CoroutineScope) {
         if (this.player === player) return
-        stop()
+        if (this.player != null) stop()
         this.player = player
         this.scope = scope
         player.addListener(this)
@@ -87,13 +88,16 @@ class SleepTimerController @Inject constructor(
 
     /** Lets go of the player (the service is going away); a running timer stays, and is kept. */
     fun stop() {
-        player?.removeListener(this)
-        player?.volume = FULL_VOLUME
+        val attached = player ?: return
+        attached.removeListener(this)
+        attached.volume = FULL_VOLUME
+        restoreJob?.cancel()
+        restoreJob = null
         ticker?.cancel()
         ticker = null
         player = null
         scope = null
-        persist(force = true)
+        if (mutableState.value.active) persist(force = true)
     }
 
     /** Arms the timer (replacing one already running) for [mode]. */
@@ -231,9 +235,8 @@ class SleepTimerController @Inject constructor(
     /** A timer kept from before this service: it carries on from where it was, not from nothing. */
     private fun restore() {
         val service = scope ?: return
-        if (restoring || touched) return
-        restoring = true
-        service.launch {
+        if (restoreJob?.isActive == true || touched) return
+        restoreJob = service.launch {
             val saved = try {
                 withContext(Dispatchers.IO) { settings.settings.first().sleepTimer }
             } catch (error: IOException) {
@@ -254,7 +257,9 @@ class SleepTimerController @Inject constructor(
         val saved = mutableState.value.saved()
         if (!force && saved == kept) return
         kept = saved
-        keeper.launch {
+        val previous = persistJob
+        persistJob = keeper.launch {
+            previous?.join()
             try {
                 withContext(Dispatchers.IO) { settings.setSleepTimer(saved) }
             } catch (error: CancellationException) {
