@@ -31,7 +31,7 @@ data class PlaylistTracksRequest(
     @SerialName("allow_duplicates") val allowDuplicates: Boolean? = null,
 )
 
-/** One occurrence (zero-based, as the playlist lists them) of a track. */
+/** One occurrence (zero-based, as the playlist lists it) of a track. */
 @Serializable
 data class TrackEntryDto(@SerialName("track_id") val trackId: String, val occurrence: Int)
 
@@ -50,8 +50,8 @@ data class PlaylistWriteDto(
     val count: Int = 0,
     @SerialName("track_ids") val trackIds: List<String> = emptyList(),
     val previous: String? = null,
-    val added: List<String> = emptyList(),
-    val removed: List<String> = emptyList(),
+    val added: Int = 0,
+    val removed: Int = 0,
     val already: List<String> = emptyList(),
 ) {
     fun toModel() = PlaylistEditResult(

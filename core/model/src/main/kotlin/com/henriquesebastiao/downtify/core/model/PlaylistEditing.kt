@@ -12,8 +12,8 @@ data class PlaylistEditResult(
     /** Rename only: the name the playlist had before. */
     val previousName: String = "",
     /** Track edits: what the write added, removed, and skipped because it was already there. */
-    val added: List<String> = emptyList(),
-    val removed: List<String> = emptyList(),
+    val added: Int = 0,
+    val removed: Int = 0,
     val already: List<String> = emptyList(),
 )
 
